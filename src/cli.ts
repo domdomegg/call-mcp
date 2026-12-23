@@ -479,6 +479,12 @@ async function cmdCall(
 			isError?: boolean;
 		};
 
+		// tools/call can succeed at the protocol level while the tool itself fails.
+		if (result?.isError === true) {
+			const message = result.content?.find((c) => c.type === 'text' && c.text)?.text;
+			return await fail(message ?? 'Tool call failed.', full ? result : {structuredContent: result.structuredContent});
+		}
+
 		if (full) {
 			return await emit(result);
 		}

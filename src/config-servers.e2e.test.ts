@@ -61,6 +61,15 @@ rl.on('line', (line) => {
 		}]}});
 	} else if (msg.method === 'tools/call') {
 		const message = msg.params?.arguments?.message ?? '';
+		if (!message) {
+			respond({jsonrpc: '2.0', id: msg.id, result: {
+				isError: true,
+				content: [{type: 'text', text: 'A message is required.'}],
+				structuredContent: {field: 'message'},
+			}});
+			return;
+		}
+
 		respond({jsonrpc: '2.0', id: msg.id, result: {
 			content: [{type: 'text', text: String(message)}],
 			structuredContent: {echoed: message, fixtureEnv: process.env.FIXTURE_ENV_VAR ?? null},
@@ -303,6 +312,24 @@ describe('stdio configured servers', () => {
 		const {json, status} = await runCli(['call', 'echo-stdio', 'echo', '--args', '{"message":"hi stdio"}']);
 		expect(status).toBe(0);
 		expect(json).toEqual({echoed: 'hi stdio', fixtureEnv: 'expanded-fixture-value'});
+	});
+
+	test('a tool error exits non-zero even when the MCP request succeeded', async () => {
+		const {json, status, stderr} = await runCli(['call', 'echo-stdio', 'echo']);
+		expect(status).toBe(1);
+		expect(stderr).toBe('');
+		expect(json).toEqual({error: 'A message is required.', structuredContent: {field: 'message'}});
+	});
+
+	test('--full preserves the tool error envelope and exits non-zero', async () => {
+		const {json, status} = await runCli(['call', 'echo-stdio', 'echo', '--full']);
+		expect(status).toBe(1);
+		expect(json).toMatchObject({
+			error: 'A message is required.',
+			isError: true,
+			content: [{type: 'text', text: 'A message is required.'}],
+			structuredContent: {field: 'message'},
+		});
 	});
 
 	test('works without a Claude Code login when referenced by exact name', async () => {
